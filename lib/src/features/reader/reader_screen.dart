@@ -35,10 +35,14 @@ class ReaderScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final versesAsync = ref.watch(_chapterProvider((translation, bookCode, chapter)));
     final maxChapterAsync = ref.watch(_chapterCountProvider((translation, bookCode)));
+    final bookName = ref.watch(bookNamesProvider(translation)).maybeWhen(
+          data: (names) => names[bookCode] ?? bookCode,
+          orElse: () => bookCode,
+        );
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('$bookCode $chapter'),
+        title: Text('$bookName $chapter'),
         actions: [
           IconButton(
             icon: const Icon(Icons.search),

@@ -64,13 +64,20 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           if (results.isEmpty) {
             return const Center(child: Text('Type to search.'));
           }
+          final names = results.isEmpty
+              ? const <String, String>{}
+              : ref.watch(bookNamesProvider(results.first.translation)).maybeWhen(
+                    data: (m) => m,
+                    orElse: () => const <String, String>{},
+                  );
           return ListView.separated(
             itemCount: results.length,
             separatorBuilder: (_, __) => const Divider(height: 1),
             itemBuilder: (context, i) {
               final v = results[i];
+              final bookName = names[v.bookCode] ?? v.bookCode;
               return ListTile(
-                title: Text('${v.bookCode} ${v.chapter}:${v.verse}'),
+                title: Text('$bookName ${v.chapter}:${v.verse}'),
                 subtitle: Text(v.text, maxLines: 3, overflow: TextOverflow.ellipsis),
                 onTap: () => context.push('/read/${v.translation}/${v.bookCode}/${v.chapter}'),
               );

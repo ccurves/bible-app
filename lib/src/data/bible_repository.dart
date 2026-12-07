@@ -15,6 +15,17 @@ final bibleRepositoryProvider = Provider<BibleRepository>((ref) {
   return BibleRepository(ref);
 });
 
+/// Books for a translation, ordered canonically.
+final booksProvider = FutureProvider.family<List<Book>, String>((ref, translationId) async {
+  return ref.read(bibleRepositoryProvider).books(translationId);
+});
+
+/// Map of book code -> display name for a translation, for labelling references.
+final bookNamesProvider = FutureProvider.family<Map<String, String>, String>((ref, translationId) async {
+  final books = await ref.watch(booksProvider(translationId).future);
+  return {for (final b in books) b.code: b.name};
+});
+
 class BibleRepository {
   BibleRepository(this._ref);
 

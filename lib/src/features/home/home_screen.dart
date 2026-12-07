@@ -11,10 +11,6 @@ final _translationsProvider = FutureProvider<List<Translation>>((ref) async {
 
 final selectedTranslationProvider = StateProvider<String?>((ref) => null);
 
-final _booksProvider = FutureProvider.family<List<Book>, String>((ref, translationId) async {
-  return ref.read(bibleRepositoryProvider).books(translationId);
-});
-
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
@@ -81,7 +77,7 @@ class _BookList extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final booksAsync = ref.watch(_booksProvider(translationId));
+    final booksAsync = ref.watch(booksProvider(translationId));
     return booksAsync.when(
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (e, _) => Center(child: Text('Failed to load books: $e')),
@@ -111,8 +107,8 @@ class _EmptyState extends StatelessWidget {
       child: Center(
         child: Text(
           'No Bible translations bundled yet.\n\n'
-          'Add JSON files to assets/bibles/ and a manifest.json that lists them. '
-          'See assets/bibles/sample.json for the expected format.',
+          'Add JSON files to assets/bibles/ and list them in manifest.json. '
+          'See assets/bibles/kjv.json for the expected format.',
           textAlign: TextAlign.center,
         ),
       ),

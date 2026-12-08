@@ -58,6 +58,7 @@ class BibleImporter {
 
   Future<void> _importTranslation(Map<String, Object?> json) async {
     final id = json['id']! as String;
+    final hasFts = await _db.hasFts();
     await _db.db.transaction((txn) async {
       await txn.insert('translations', {
         'id': id,
@@ -92,13 +93,15 @@ class BibleImporter {
               'verse': vNum,
               'text': text,
             }, conflictAlgorithm: ConflictAlgorithm.replace);
-            batch.insert('verses_fts', {
-              'text': text,
-              'translation': id,
-              'book_code': code,
-              'chapter': chNum,
-              'verse': vNum,
-            });
+            if (hasFts) {
+              batch.insert('verses_fts', {
+                'text': text,
+                'translation': id,
+                'book_code': code,
+                'chapter': chNum,
+                'verse': vNum,
+              });
+            }
           }
         }
       }

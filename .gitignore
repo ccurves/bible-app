@@ -49,7 +49,6 @@ android/app/release/
 *.keystore
 
 # Web / Desktop (not targeting these yet)
-web/
 windows/
 linux/
 macos/

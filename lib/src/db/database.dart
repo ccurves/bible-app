@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
+import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart';
 
 class BibleDb {
   BibleDb._(this._db);
@@ -9,13 +11,24 @@ class BibleDb {
   Database get db => _db;
 
   static Future<BibleDb> open() async {
-    final dir = await getApplicationDocumentsDirectory();
-    final path = p.join(dir.path, 'bible.db');
-    final db = await openDatabase(
-      path,
-      version: 1,
-      onCreate: _create,
-    );
+    final Database db;
+    if (kIsWeb) {
+      // In the browser, use SQLite compiled to WebAssembly, persisted to
+      // IndexedDB. No filesystem path is involved.
+      final factory = databaseFactoryFfiWeb;
+      db = await factory.openDatabase(
+        'bible.db',
+        options: OpenDatabaseOptions(version: 1, onCreate: _create),
+      );
+    } else {
+      final dir = await getApplicationDocumentsDirectory();
+      final path = p.join(dir.path, 'bible.db');
+      db = await openDatabase(
+        path,
+        version: 1,
+        onCreate: _create,
+      );
+    }
     return BibleDb._(db);
   }
 

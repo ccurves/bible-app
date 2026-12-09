@@ -13,9 +13,9 @@ class BibleApp extends ConsumerWidget {
     return MaterialApp.router(
       title: 'Bible',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(),
+      theme: AppTheme.dark(),
       darkTheme: AppTheme.dark(),
-      themeMode: ThemeMode.system,
+      themeMode: ThemeMode.dark,
       routerConfig: router,
     );
   }

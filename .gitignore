@@ -49,13 +49,13 @@ android/app/release/
 *.keystore
 
 # Web / Desktop (not targeting these yet)
-web/
 windows/
 linux/
 macos/
 
-# Local secrets / large data
+# Large/experimental bible data is ignored by default; bundled translations
+# that ship with the app are whitelisted explicitly below.
 assets/bibles/*.json
 !assets/bibles/.gitkeep
-!assets/bibles/sample.json
 !assets/bibles/manifest.json
+!assets/bibles/kjv.json

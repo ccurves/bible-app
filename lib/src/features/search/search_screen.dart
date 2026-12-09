@@ -2,18 +2,18 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../data/bible_repository.dart';
 import '../../models/verse.dart';
-import '../home/home_screen.dart';
+import '../../state/reading_location.dart';
+import '../shell/root_shell.dart';
 
 final _queryProvider = StateProvider<String>((ref) => '');
 
 final _resultsProvider = FutureProvider<List<Verse>>((ref) async {
   final query = ref.watch(_queryProvider);
   if (query.trim().length < 2) return const [];
-  final translation = ref.watch(selectedTranslationProvider);
+  final translation = ref.watch(readingLocationProvider).translation;
   return ref.read(bibleRepositoryProvider).search(query, translation: translation);
 });
 
@@ -64,15 +64,30 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           if (results.isEmpty) {
             return const Center(child: Text('Type to search.'));
           }
+          final names = results.isEmpty
+              ? const <String, String>{}
+              : ref.watch(bookNamesProvider(results.first.translation)).maybeWhen(
+                    data: (m) => m,
+                    orElse: () => const <String, String>{},
+                  );
           return ListView.separated(
             itemCount: results.length,
             separatorBuilder: (_, __) => const Divider(height: 1),
             itemBuilder: (context, i) {
               final v = results[i];
+              final bookName = names[v.bookCode] ?? v.bookCode;
               return ListTile(
-                title: Text('${v.bookCode} ${v.chapter}:${v.verse}'),
+                title: Text('$bookName ${v.chapter}:${v.verse}'),
                 subtitle: Text(v.text, maxLines: 3, overflow: TextOverflow.ellipsis),
-                onTap: () => context.push('/read/${v.translation}/${v.bookCode}/${v.chapter}'),
+                onTap: () {
+                  ref.read(readingLocationProvider.notifier).state =
+                      ReadingLocation(
+                    translation: v.translation,
+                    bookCode: v.bookCode,
+                    chapter: v.chapter,
+                  );
+                  openReader(context);
+                },
               );
             },
           );

@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../data/bible_repository.dart';
 import '../../models/verse.dart';
+import '../../state/reading_location.dart';
+import '../../theme/app_theme.dart';
 import '../bookmarks/bookmark_providers.dart';
 import '../highlights/highlight_providers.dart';
 
@@ -19,59 +21,136 @@ final _chapterCountProvider =
   return ref.read(bibleRepositoryProvider).chapterCount(translation, book);
 });
 
+/// The Bible tab. Reads whatever chapter [readingLocationProvider] points at.
 class ReaderScreen extends ConsumerWidget {
-  const ReaderScreen({
-    super.key,
-    required this.translation,
-    required this.bookCode,
-    required this.chapter,
-  });
-
-  final String translation;
-  final String bookCode;
-  final int chapter;
+  const ReaderScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final versesAsync = ref.watch(_chapterProvider((translation, bookCode, chapter)));
-    final maxChapterAsync = ref.watch(_chapterCountProvider((translation, bookCode)));
-    final bookName = ref.watch(bookNamesProvider(translation)).maybeWhen(
-          data: (names) => names[bookCode] ?? bookCode,
-          orElse: () => bookCode,
+    final loc = ref.watch(readingLocationProvider);
+    final versesAsync = ref.watch(
+      _chapterProvider((loc.translation, loc.bookCode, loc.chapter)),
+    );
+    final maxChapterAsync =
+        ref.watch(_chapterCountProvider((loc.translation, loc.bookCode)));
+    final bookName = ref.watch(bookNamesProvider(loc.translation)).maybeWhen(
+          data: (names) => names[loc.bookCode] ?? loc.bookCode,
+          orElse: () => loc.bookCode,
         );
+    final maxChapter = maxChapterAsync.maybeWhen(data: (m) => m, orElse: () => 0);
+
+    void goTo(int chapter) => ref.read(readingLocationProvider.notifier).state =
+        loc.copyWith(chapter: chapter);
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('$bookName $chapter'),
+        leading: IconButton(
+          icon: const Icon(Icons.menu),
+          tooltip: 'Index',
+          onPressed: () => context.push('/index'),
+        ),
+        title: GestureDetector(
+          onTap: () => context.push('/index'),
+          child: Text('$bookName ${loc.chapter}'),
+        ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.search),
-            onPressed: () => context.push('/search'),
+            icon: const Icon(Icons.bookmark_border),
+            tooltip: 'Bookmarks',
+            onPressed: () => context.push('/bookmarks'),
+          ),
+          IconButton(
+            icon: const Icon(Icons.tune),
+            tooltip: 'More',
+            onPressed: () => context.push('/more'),
           ),
         ],
       ),
-      body: versesAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Failed to load: $e')),
-        data: (verses) {
-          if (verses.isEmpty) {
-            return const Center(child: Text('Chapter not available.'));
-          }
-          return ListView.builder(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-            itemCount: verses.length,
-            itemBuilder: (context, i) => _VerseTile(verse: verses[i]),
-          );
-        },
+      body: Stack(
+        children: [
+          versesAsync.when(
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (e, _) => Center(child: Text('Failed to load: $e')),
+            data: (verses) {
+              if (verses.isEmpty) {
+                return const Center(child: Text('Chapter not available.'));
+              }
+              return ListView.builder(
+                padding: const EdgeInsets.fromLTRB(22, 8, 22, 96),
+                itemCount: verses.length + 1,
+                itemBuilder: (context, i) {
+                  if (i == 0) {
+                    return Padding(
+                      padding: const EdgeInsets.only(top: 12, bottom: 20),
+                      child: Text(
+                        '$bookName ${loc.chapter}',
+                        style: const TextStyle(
+                          fontFamily: kSerif,
+                          fontSize: 30,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.gold,
+                        ),
+                      ),
+                    );
+                  }
+                  return _VerseTile(verse: verses[i - 1]);
+                },
+              );
+            },
+          ),
+          // Floating previous / next controls.
+          Positioned(
+            left: 16,
+            bottom: 16,
+            child: _RoundButton(
+              icon: Icons.chevron_left,
+              enabled: loc.chapter > 1,
+              onTap: () => goTo(loc.chapter - 1),
+            ),
+          ),
+          Positioned(
+            right: 16,
+            bottom: 16,
+            child: _RoundButton(
+              icon: Icons.chevron_right,
+              enabled: maxChapter != 0 && loc.chapter < maxChapter,
+              onTap: () => goTo(loc.chapter + 1),
+            ),
+          ),
+        ],
       ),
-      bottomNavigationBar: maxChapterAsync.maybeWhen(
-        data: (max) => _ChapterNav(
-          translation: translation,
-          bookCode: bookCode,
-          chapter: chapter,
-          maxChapter: max,
+    );
+  }
+}
+
+class _RoundButton extends StatelessWidget {
+  const _RoundButton({
+    required this.icon,
+    required this.enabled,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final bool enabled;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Opacity(
+      opacity: enabled ? 1 : 0.3,
+      child: Material(
+        color: AppColors.surface.withValues(alpha: 0.85),
+        shape: const CircleBorder(
+          side: BorderSide(color: AppColors.divider),
         ),
-        orElse: () => const SizedBox.shrink(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: enabled ? onTap : null,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Icon(icon, color: AppColors.textPrimary, size: 24),
+          ),
+        ),
       ),
     );
   }
@@ -90,17 +169,22 @@ class _VerseTile extends ConsumerWidget {
       onLongPress: () => _showVerseActions(context, ref, verse),
       child: Container(
         color: color,
-        padding: const EdgeInsets.symmetric(vertical: 4),
+        padding: const EdgeInsets.symmetric(vertical: 6),
         child: RichText(
           text: TextSpan(
-            style: Theme.of(context).textTheme.bodyLarge,
+            style: const TextStyle(
+              fontSize: 19,
+              height: 1.75,
+              color: AppColors.textPrimary,
+            ),
             children: [
               TextSpan(
                 text: '${verse.verse} ',
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.primary,
+                style: const TextStyle(
+                  color: AppColors.gold,
                   fontWeight: FontWeight.w700,
-                  fontFeatures: const [FontFeature.tabularFigures()],
+                  fontSize: 15,
+                  fontFeatures: [FontFeature.tabularFigures()],
                 ),
               ),
               TextSpan(text: verse.text),
@@ -114,6 +198,7 @@ class _VerseTile extends ConsumerWidget {
   void _showVerseActions(BuildContext context, WidgetRef ref, Verse v) {
     showModalBottomSheet<void>(
       context: context,
+      backgroundColor: AppColors.surface,
       builder: (_) => SafeArea(
         child: Wrap(
           children: [
@@ -160,6 +245,7 @@ class _VerseTile extends ConsumerWidget {
     ];
     return showModalBottomSheet<Color>(
       context: context,
+      backgroundColor: AppColors.surface,
       builder: (_) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(16),
@@ -175,53 +261,13 @@ class _VerseTile extends ConsumerWidget {
                     decoration: BoxDecoration(
                       color: c,
                       shape: BoxShape.circle,
-                      border: Border.all(color: Colors.black12),
+                      border: Border.all(color: Colors.white24),
                     ),
                   ),
                 ),
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _ChapterNav extends StatelessWidget {
-  const _ChapterNav({
-    required this.translation,
-    required this.bookCode,
-    required this.chapter,
-    required this.maxChapter,
-  });
-
-  final String translation;
-  final String bookCode;
-  final int chapter;
-  final int maxChapter;
-
-  @override
-  Widget build(BuildContext context) {
-    return SafeArea(
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          TextButton.icon(
-            icon: const Icon(Icons.chevron_left),
-            label: const Text('Prev'),
-            onPressed: chapter > 1
-                ? () => context.go('/read/$translation/$bookCode/${chapter - 1}')
-                : null,
-          ),
-          Text('$chapter / $maxChapter'),
-          TextButton.icon(
-            icon: const Icon(Icons.chevron_right),
-            label: const Text('Next'),
-            onPressed: chapter < maxChapter
-                ? () => context.go('/read/$translation/$bookCode/${chapter + 1}')
-                : null,
-          ),
-        ],
       ),
     );
   }

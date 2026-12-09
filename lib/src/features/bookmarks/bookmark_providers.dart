@@ -12,6 +12,7 @@ class BookmarkRecord {
     required this.chapter,
     required this.verse,
     required this.note,
+    required this.text,
     required this.createdAt,
   });
 
@@ -21,6 +22,7 @@ class BookmarkRecord {
   final int chapter;
   final int verse;
   final String? note;
+  final String? text;
   final DateTime createdAt;
 }
 
@@ -30,7 +32,14 @@ final bookmarksProvider = FutureProvider<List<BookmarkRecord>>((ref) async {
 });
 
 Future<List<BookmarkRecord>> _loadBookmarks(BibleDb db) async {
-  final rows = await db.db.query('bookmarks', orderBy: 'created_at DESC');
+  final rows = await db.db.rawQuery('''
+    SELECT b.*, v.text AS verse_text
+    FROM bookmarks b
+    LEFT JOIN verses v
+      ON v.translation = b.translation AND v.book_code = b.book_code
+     AND v.chapter = b.chapter AND v.verse = b.verse
+    ORDER BY b.created_at DESC
+  ''');
   return rows
       .map((r) => BookmarkRecord(
             id: r['id']! as int,
@@ -39,6 +48,7 @@ Future<List<BookmarkRecord>> _loadBookmarks(BibleDb db) async {
             chapter: r['chapter']! as int,
             verse: r['verse']! as int,
             note: r['note'] as String?,
+            text: r['verse_text'] as String?,
             createdAt: DateTime.fromMillisecondsSinceEpoch(r['created_at']! as int),
           ))
       .toList();
